@@ -1,0 +1,50 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Material {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  quantity    Float    @default(0)
+  unit        String   @default("وحدة")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  consumptions Consumption[]
+  movements   Movement[]
+
+  @@map("materials")
+}
+
+model Consumption {
+  id          Int      @id @default(autoincrement())
+  materialId  Int
+  quantity    Float
+  date        DateTime @default(now())
+  reason      String?
+  user        String?
+  createdAt   DateTime @default(now())
+  material    Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@map("consumptions")
+}
+
+model Movement {
+  id        Int      @id @default(autoincrement())
+  materialId Int
+  type      String   // "add", "edit", "consume"
+  quantity  Float?
+  details   String?
+  user      String?
+  createdAt DateTime @default(now())
+  material  Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@map("movements")
+}

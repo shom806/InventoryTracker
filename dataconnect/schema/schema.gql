@@ -1,0 +1,42 @@
+type User @table {
+  displayName: String!
+  email: String!
+  createdAt: Timestamp!
+  photoUrl: String
+}
+
+type RawMaterial @table {
+  name: String!
+  unitOfMeasure: String!
+  currentStock: Int!
+  createdAt: Timestamp!
+  description: String
+  reorderPoint: Int
+}
+
+type Supplier @table {
+  name: String!
+  createdAt: Timestamp!
+  contactPerson: String
+  email: String
+  phone: String
+}
+
+type MaterialSupplier @table(key: ["rawMaterial", "supplier"]) {
+  rawMaterial: RawMaterial!
+  supplier: Supplier!
+  createdAt: Timestamp!
+  supplierSpecificProductId: String
+  pricePerUnit: Float
+}
+
+type StockAdjustment @table {
+  rawMaterial: RawMaterial!
+  user: User
+  adjustmentType: String!
+  quantityChange: Int!
+  newStockLevel: Int!
+  adjustmentDate: Timestamp!
+  createdAt: Timestamp!
+  notes: String
+}

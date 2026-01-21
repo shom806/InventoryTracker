@@ -1,0 +1,185 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { Movement } from "@/lib/firestore";
+import { getRecentMovements } from "@/lib/firestore";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { RefreshCw, Clock, Activity, Package } from "lucide-react";
+
+export function RecentMovements() {
+  const [movements, setMovements] = useState<Movement[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchMovements = async () => {
+    const data = await getRecentMovements();
+    setMovements(data);
+    setLoading(false);
+    setRefreshing(false);
+  };
+
+  useEffect(() => {
+    fetchMovements();
+  }, []);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await fetchMovements();
+  };
+
+  const getMovementTypeText = (type: string) => {
+    switch (type) {
+      case "add":
+        return "إضافة";
+      case "edit":
+        return "تعديل";
+      case "consume":
+        return "استهلاك";
+      case "delete":
+        return "حذف";
+      default:
+        return type;
+    }
+  };
+
+  const getMovementTypeColor = (type: string) => {
+    switch (type) {
+      case "add":
+        return "text-green-600 bg-green-50 border-green-200";
+      case "edit":
+        return "text-blue-600 bg-blue-50 border-blue-200";
+      case "consume":
+        return "text-orange-600 bg-orange-50 border-orange-200";
+      case "delete":
+        return "text-red-600 bg-red-50 border-red-200";
+      default:
+        return "text-gray-600 bg-gray-50 border-gray-200";
+    }
+  };
+
+  const getMovementIcon = (type: string) => {
+    switch (type) {
+      case "add":
+        return Package;
+      case "edit":
+        return Activity;
+      case "consume":
+        return Clock;
+      case "delete":
+        return Activity;
+      default:
+        return Activity;
+    }
+  };
+
+  if (loading) {
+    return (
+      <Card className="shadow-lg">
+        <CardHeader className="bg-gradient-to-r from-purple-50 to-pink-50 border-b">
+          <CardTitle className="text-lg font-bold text-gray-900">آخر الحركات</CardTitle>
+        </CardHeader>
+        <CardContent className="p-6">
+          <div className="flex items-center justify-center">
+            <div className="animate-pulse text-center">
+              <div className="w-6 h-6 border-2 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+              <p className="text-gray-600 text-sm">جاري التحميل...</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="shadow-lg">
+      <CardHeader className="bg-gradient-to-r from-purple-50 to-pink-50 border-b">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-lg font-bold text-gray-900">آخر الحركات</CardTitle>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="hover:bg-purple-50 hover:border-purple-300 transition-colors"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="p-4">
+        <div className="space-y-3 max-h-96 overflow-y-auto">
+          {movements.map((movement, index) => {
+            const Icon = getMovementIcon(movement.type);
+            return (
+              <div 
+                key={movement.id} 
+                className={`
+                  flex items-center justify-between p-3 border rounded-lg 
+                  hover:shadow-md transition-all duration-200 cursor-pointer
+                  ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}
+                `}
+              >
+                <div className="flex items-center gap-3 flex-1">
+                  <div className={`p-2 rounded-lg ${getMovementTypeColor(movement.type)}`}>
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className={`px-2 py-1 rounded-full text-xs font-medium border ${getMovementTypeColor(movement.type)}`}>
+                        {getMovementTypeText(movement.type)}
+                      </span>
+                    </div>
+                    <p className="font-medium text-gray-900 text-sm truncate">{movement.details}</p>
+                    <div className="flex items-center gap-3 mt-1">
+                      {movement.quantity && (
+                        <span className="text-xs text-gray-500">
+                          الكمية: <span className="font-medium">{movement.quantity}</span>
+                        </span>
+                      )}
+                      {movement.user && (
+                        <span className="text-xs text-gray-500">
+                          المستخدم: <span className="font-medium">{movement.user}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div className="text-left text-xs text-gray-500 whitespace-nowrap mr-2">
+                  {movement.createdAt?.toDate?.()?.toLocaleString("ar-SA", {
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit"
+                  })}
+                </div>
+              </div>
+            );
+          })}
+          {movements.length === 0 && (
+            <div className="text-center py-12">
+              <div className="text-gray-400 mb-4">
+                <Clock className="w-12 h-12 mx-auto" />
+              </div>
+              <p className="text-gray-500 text-lg">لا توجد حركات حالياً</p>
+              <p className="text-gray-400 text-sm mt-2">ستظهر هنا جميع الأنشطة</p>
+            </div>
+          )}
+        </div>
+        
+        {movements.length > 0 && (
+          <div className="mt-4 pt-4 border-t border-gray-200">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="w-full hover:bg-purple-50 hover:border-purple-300 transition-colors"
+              onClick={() => {/* Navigate to full movements page */}}
+            >
+              عرض جميع الحركات
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
