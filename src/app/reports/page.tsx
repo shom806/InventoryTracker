@@ -14,9 +14,12 @@ import {
   Calendar,
   BarChart3,
   PieChart,
-  FileText
+  FileText,
+  Printer
 } from "lucide-react";
 import { AratexLogo } from "@/components/AratexLogo";
+import { useRouter } from "next/navigation";
+import { getSelectedCompanyId } from "@/lib/company";
 
 export default function ReportsPage() {
   const [materials, setMaterials] = useState<Material[]>([]);
@@ -24,13 +27,15 @@ export default function ReportsPage() {
   const [movements, setMovements] = useState<Movement[]>([]);
   const [loading, setLoading] = useState(true);
   const [reportType, setReportType] = useState<"inventory" | "consumption" | "movements">("inventory");
+  const router = useRouter();
 
   useEffect(() => {
     const fetchData = async () => {
+      const companyId = getSelectedCompanyId();
       const [materialsData, consumptionsData, movementsData] = await Promise.all([
-        getMaterials(),
-        getConsumptions(),
-        getRecentMovements(50),
+        getMaterials(companyId),
+        getConsumptions(companyId),
+        getRecentMovements(50, companyId),
       ]);
       setMaterials(materialsData);
       setConsumptions(consumptionsData);
@@ -126,6 +131,16 @@ export default function ReportsPage() {
             <div>
               <h1 className="text-3xl font-bold text-gray-900">التقارير والتحليلات</h1>
               <p className="text-gray-600 mt-2">نظرة شاملة على أداء المخزون والاستهلاك</p>
+              <div className="mt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => router.push("/advanced-reports")}
+                  className="hover:bg-blue-50 hover:border-blue-300 transition-colors"
+                >
+                  <Calendar className="w-4 h-4 ml-2" />
+                  تقارير شهرية / سنوية
+                </Button>
+              </div>
             </div>
             <AratexLogo />
           </div>
@@ -217,15 +232,26 @@ export default function ReportsPage() {
                     {reportType === "consumption" && "سجل الاستهلاك"}
                     {reportType === "movements" && "سجل الحركات"}
                   </CardTitle>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleExportReport(reportType)}
-                    className="hover:bg-blue-50 hover:border-blue-300 transition-colors"
-                  >
-                    <Download className="w-4 h-4 ml-2" />
-                    تصدير
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => window.print()}
+                      className="hover:bg-blue-50 hover:border-blue-300 transition-colors"
+                    >
+                      <Printer className="w-4 h-4 ml-2" />
+                      طباعة
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleExportReport(reportType)}
+                      className="hover:bg-blue-50 hover:border-blue-300 transition-colors"
+                    >
+                      <Download className="w-4 h-4 ml-2" />
+                      تصدير
+                    </Button>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="p-0">

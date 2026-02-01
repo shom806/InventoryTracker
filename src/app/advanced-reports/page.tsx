@@ -6,6 +6,7 @@ import { getMaterials, getConsumptions, getRecentMovements } from "@/lib/firesto
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { getSelectedCompanyId } from "@/lib/company";
 import { 
   Download, 
   Calendar, 
@@ -14,7 +15,8 @@ import {
   TrendingUp,
   TrendingDown,
   Package,
-  AlertTriangle
+  AlertTriangle,
+  Printer
 } from "lucide-react";
 import { AratexLogo } from "@/components/AratexLogo";
 import jsPDF from "jspdf";
@@ -46,20 +48,34 @@ export default function AdvancedReportsPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
+      const companyId = getSelectedCompanyId();
       const [materialsData, consumptionsData, movementsData] = await Promise.all([
-        getMaterials(),
-        getConsumptions(),
-        getRecentMovements(100),
+        getMaterials(companyId),
+        getConsumptions(companyId),
+        getRecentMovements(100, companyId),
       ]);
       setMaterials(materialsData);
       setConsumptions(consumptionsData);
       setMovements(movementsData);
-    } catch (error) {
+    } catch (error: any) {
+      const code = error?.code ? String(error.code) : "";
+      const message = error?.message ? String(error.message) : "";
+      const linkMatch = message.match(/https?:\/\/\S+/)?.[0];
+      if (code === "failed-precondition" || message.toLowerCase().includes("requires an index")) {
+        addToast({
+          type: "error",
+          title: "Firestore يحتاج Index",
+          message: linkMatch
+            ? `هذه الصفحة تحتاج Composite Index. افتح الرابط لإنشاء الـ Index: ${linkMatch}`
+            : "هذه الصفحة تحتاج Composite Index. افتح Firebase Console > Firestore > Indexes لإنشائه.",
+        });
+      } else {
       addToast({
         type: "error",
         title: "خطأ في تحميل البيانات",
         message: "لم يتم تحميل البيانات بنجاح"
       });
+      }
     } finally {
       setLoading(false);
     }
@@ -84,17 +100,17 @@ export default function AdvancedReportsPage() {
         return movementDate && movementDate >= startDate && movementDate <= endDate;
       });
 
-      const quantityConsumed = materialConsumptions.reduce((sum, c) => sum + c.quantity, 0);
+      const quantityConsumed = materialConsumptions.reduce((sum, c) => sum + (c.quantity ?? 0), 0);
       const quantityAdded = materialMovements
         .filter(m => m.type === "add")
-        .reduce((sum, m) => sum + (m.quantity || 0), 0);
+        .reduce((sum, m) => sum + (m.quantity ?? 0), 0);
 
       return {
         materialName: material.name,
         quantityAdded,
         quantityConsumed,
-        quantityRemaining: material.quantity,
-        unit: material.unit
+        quantityRemaining: material.quantity ?? 0,
+        unit: material.unit ?? ""
       };
     });
   };
@@ -155,6 +171,10 @@ export default function AdvancedReportsPage() {
         message: "لم يتم تصدير ملف PDF بنجاح"
       });
     }
+  };
+
+  const handlePrint = () => {
+    window.print();
   };
 
   const exportToExcel = () => {
@@ -242,6 +262,7 @@ export default function AdvancedReportsPage() {
   }
 
   return (
+    <>
     <div className="min-h-screen bg-white" dir="rtl">
       <div className="container mx-auto px-4 py-8">
         <header className="mb-8">
@@ -304,6 +325,10 @@ export default function AdvancedReportsPage() {
               </div>
               
               <div className="flex items-end gap-2">
+                <Button onClick={handlePrint} variant="outline" className="flex items-center gap-2">
+                  <Printer className="w-4 h-4" />
+                  طباعة PDF
+                </Button>
                 <Button onClick={exportToPDF} className="flex items-center gap-2">
                   <FileText className="w-4 h-4" />
                   PDF
@@ -411,5 +436,37 @@ export default function AdvancedReportsPage() {
         </Card>
       </div>
     </div>
+    <style jsx global>{`
+      @media print {
+        body {
+          -webkit-print-color-adjust: exact;
+          color-adjust: exact;
+        }
+        .no-print {
+          display: none !important;
+        }
+        .print-break-before {
+          page-break-before: always;
+        }
+        table {
+          page-break-inside: auto;
+        }
+        tr {
+          page-break-inside: avoid;
+          page-break-after: auto;
+        }
+        td {
+          page-break-inside: avoid;
+          page-break-after: auto;
+        }
+        thead {
+          display: table-header-group;
+        }
+        tfoot {
+          display: table-footer-group;
+        }
+      }
+    `}</style>
+    </>
   );
 }

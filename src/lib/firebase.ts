@@ -3,13 +3,13 @@ import { getFirestore } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyB7ZhqZ43Li5YYhJ6vFEHpBziLKqF7Pkok",
-  authDomain: "eeeee-cccc4.firebaseapp.com",
-  projectId: "eeeee-cccc4",
-  storageBucket: "eeeee-cccc4.firebasestorage.app",
-  messagingSenderId: "729144786207",
-  appId: "1:729144786207:web:757259da0329f415a1c42a",
-  measurementId: "G-Q4D6DDGXXN"
+  apiKey: "AIzaSyC7_f_T01WTfiGqxDm4JBxBLeEDBv-XN5I",
+  authDomain: "inventorytracker-6d664.firebaseapp.com",
+  projectId: "inventorytracker-6d664",
+  storageBucket: "inventorytracker-6d664.firebasestorage.app",
+  messagingSenderId: "718546422814",
+  appId: "1:718546422814:web:bc98ff7a7ba6e44596f20f",
+  measurementId: "G-5ST9GXXKCX"
 };
 
 const app = initializeApp(firebaseConfig);

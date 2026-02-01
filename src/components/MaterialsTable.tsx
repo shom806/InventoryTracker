@@ -13,12 +13,13 @@ import { useToast } from "@/components/ui/toast";
 type SortField = "name" | "quantity" | "createdAt";
 type SortDirection = "asc" | "desc";
 
-export function MaterialsTable() {
+export function MaterialsTable({ companyId }: { companyId: string | null }) {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [filteredMaterials, setFilteredMaterials] = useState<Material[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
   const [showConsumptionForm, setShowConsumptionForm] = useState(false);
+  const [addingQuantityMaterial, setAddingQuantityMaterial] = useState<Material | null>(null);
   const [editingMaterial, setEditingMaterial] = useState<Material | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [sortField, setSortField] = useState<SortField>("name");
@@ -29,7 +30,7 @@ export function MaterialsTable() {
 
   const fetchMaterials = async () => {
     setLoading(true);
-    const data = await getMaterials();
+    const data = await getMaterials(companyId);
     setMaterials(data);
     setFilteredMaterials(data);
     setLoading(false);
@@ -37,7 +38,7 @@ export function MaterialsTable() {
 
   useEffect(() => {
     fetchMaterials();
-  }, []);
+  }, [companyId]);
 
   useEffect(() => {
     let filtered = materials.filter(material =>
@@ -100,6 +101,7 @@ export function MaterialsTable() {
   const handleFormSuccess = () => {
     setShowAddForm(false);
     setShowConsumptionForm(false);
+    setAddingQuantityMaterial(null);
     setEditingMaterial(null);
     fetchMaterials();
   };
@@ -262,6 +264,14 @@ export function MaterialsTable() {
                         <Button
                           size="sm"
                           variant="outline"
+                          onClick={() => setAddingQuantityMaterial(material)}
+                          className="hover:bg-green-50 hover:border-green-300 transition-colors"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
                           onClick={() => setEditingMaterial(material)}
                           className="hover:bg-blue-50 hover:border-blue-300 transition-colors"
                         >
@@ -345,6 +355,14 @@ export function MaterialsTable() {
         <MaterialForm
           material={editingMaterial}
           onClose={() => setEditingMaterial(null)}
+          onSuccess={handleFormSuccess}
+        />
+      )}
+      {addingQuantityMaterial && (
+        <MaterialForm
+          material={addingQuantityMaterial}
+          mode="addQuantity"
+          onClose={() => setAddingQuantityMaterial(null)}
           onSuccess={handleFormSuccess}
         />
       )}

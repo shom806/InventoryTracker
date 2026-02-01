@@ -11,7 +11,9 @@ import {
   Bell,
   Menu,
   X,
-  BarChart3
+  BarChart3,
+  Building2,
+  Plus
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -93,6 +95,25 @@ export function Navigation({ activeTab, onTabChange }: NavigationProps) {
                 );
               })}
             </ul>
+
+            <div className="mt-6">
+              <button
+                onClick={() => {
+                  onTabChange("settings");
+                  setIsMobileMenuOpen(false);
+                }}
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-lg text-right bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-white/15 rounded-lg flex items-center justify-center">
+                    <Building2 className="w-4 h-4" />
+                  </div>
+                  <span className="font-semibold">إضافة شركة</span>
+                </div>
+                <Plus className="w-4 h-4" />
+              </button>
+              <p className="text-xs text-gray-500 mt-2 px-1">سيتم فتح الإعدادات لإضافة/إدارة الشركات</p>
+            </div>
           </div>
 
           {/* Notifications */}
@@ -116,7 +137,7 @@ export function Navigation({ activeTab, onTabChange }: NavigationProps) {
       {/* Mobile menu overlay */}
       {isMobileMenuOpen && (
         <div 
-          className="fixed inset-0 bg-black bg-opacity-50 z-30 lg:hidden"
+          className="fixed inset-0 bg-white bg-opacity-80 z-30 lg:hidden"
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}

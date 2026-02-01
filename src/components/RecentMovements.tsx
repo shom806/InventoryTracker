@@ -7,13 +7,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { RefreshCw, Clock, Activity, Package } from "lucide-react";
 
-export function RecentMovements() {
+export function RecentMovements({ companyId }: { companyId: string | null }) {
   const [movements, setMovements] = useState<Movement[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchMovements = async () => {
-    const data = await getRecentMovements();
+    const data = await getRecentMovements(10, companyId);
     setMovements(data);
     setLoading(false);
     setRefreshing(false);
@@ -21,7 +21,7 @@ export function RecentMovements() {
 
   useEffect(() => {
     fetchMovements();
-  }, []);
+  }, [companyId]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
