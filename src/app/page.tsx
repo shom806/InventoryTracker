@@ -8,9 +8,8 @@ import { MaterialsTable } from "@/components/MaterialsTable";
 import { RecentMovements } from "@/components/RecentMovements";
 import { Navigation } from "@/components/Navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Activity, TrendingUp, Users, FileText, Bell, LogOut, Building2, Search } from "lucide-react";
+import { Activity, TrendingUp, Users, FileText, LogOut, Building2, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { AratexLogo } from "@/components/AratexLogo";
 import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { clearSelectedCompanyId, getSelectedCompanyId, setSelectedCompanyId } from "@/lib/company";
@@ -51,8 +50,9 @@ export default function Home() {
       }
 
       if (list.length > 0) {
-        const firstId = list[0].id!;
-        setSelectedCompanyId(firstId);
+        const first = list[0];
+        const firstId = first.id!;
+        setSelectedCompanyId(firstId, first.name);
         setSelectedCompanyIdState(firstId);
       } else {
         clearSelectedCompanyId();
@@ -102,7 +102,8 @@ export default function Home() {
   const handleSelectCompany = (id: string) => {
     setCompanyError(null);
     setCompanySearch("");
-    setSelectedCompanyId(id);
+    const selected = companies.find((c) => c.id === id);
+    setSelectedCompanyId(id, selected?.name);
     setSelectedCompanyIdState(id);
   };
 
@@ -114,7 +115,7 @@ export default function Home() {
     try {
       const id = await addCompany(name);
       setCompanySearch("");
-      setSelectedCompanyId(id);
+      setSelectedCompanyId(id, name);
       setSelectedCompanyIdState(id);
       setNewCompanyName("");
       await refreshCompanies();
@@ -231,18 +232,13 @@ export default function Home() {
                   <LogOut className="w-4 h-4" />
                   تسجيل الخروج
                 </Button>
-                <AratexLogo />
-                <div className="relative">
-                  <Bell className="w-5 h-5 text-gray-500 cursor-pointer hover:text-gray-700" />
-                  {lowStockItems > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
-                      {lowStockItems}
+                {selectedCompanyId && (
+                  <div className="px-6 py-3 rounded-xl border-2 border-blue-500/30 bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/25">
+                    <span className="text-xl font-bold tracking-wide">
+                      {companies.find(c => c.id === selectedCompanyId)?.name || "شركة"}
                     </span>
-                  )}
-                </div>
-                <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white font-semibold">
-                  م
-                </div>
+                  </div>
+                )}
               </div>
             </div>
           </header>
@@ -381,6 +377,13 @@ export default function Home() {
                     {companyError && (
                       <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
                         {companyError}
+                      </div>
+                    )}
+                    {selectedCompanyId && (
+                      <div className="px-6 py-3 rounded-xl border-2 border-blue-500/30 bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/25">
+                        <span className="text-3xl font-bold tracking-wide">
+                          {companies.find(c => c.id === selectedCompanyId)?.name || "شركة"}
+                        </span>
                       </div>
                     )}
                     <div className="border border-gray-200 rounded-xl p-4 bg-white">

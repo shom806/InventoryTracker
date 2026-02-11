@@ -6,7 +6,7 @@ import { getMaterials, getConsumptions, getRecentMovements } from "@/lib/firesto
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { getSelectedCompanyId } from "@/lib/company";
+import { getSelectedCompanyId, getSelectedCompanyName } from "@/lib/company";
 import { 
   Download, 
   Calendar, 
@@ -18,16 +18,16 @@ import {
   AlertTriangle,
   Printer
 } from "lucide-react";
-import { AratexLogo } from "@/components/AratexLogo";
 import jsPDF from "jspdf";
 import "jspdf-autotable";
 import * as XLSX from "xlsx";
 
 interface ReportData {
   materialName: string;
-  quantityAdded: number;
-  quantityConsumed: number;
-  quantityRemaining: number;
+  openingStock: number;
+  quantityIn: number;
+  quantityOut: number;
+  closingStock: number;
   unit: string;
 }
 
@@ -39,7 +39,13 @@ export default function AdvancedReportsPage() {
   const [reportPeriod, setReportPeriod] = useState<"monthly" | "yearly">("monthly");
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [companyName, setCompanyName] = useState<string>("");
   const { addToast } = useToast();
+
+  useEffect(() => {
+    fetchData();
+    setCompanyName(getSelectedCompanyName() || "");
+  }, []);
 
   useEffect(() => {
     fetchData();
@@ -100,16 +106,25 @@ export default function AdvancedReportsPage() {
         return movementDate && movementDate >= startDate && movementDate <= endDate;
       });
 
-      const quantityConsumed = materialConsumptions.reduce((sum, c) => sum + (c.quantity ?? 0), 0);
-      const quantityAdded = materialMovements
-        .filter(m => m.type === "add")
+      const quantityOut = materialConsumptions.reduce((sum, c) => sum + (c.quantity ?? 0), 0);
+
+      const quantityIn = materialMovements
+        .filter((m) => {
+          if (m.type === "add") return true;
+          if (m.type === "edit" && (m.quantity ?? 0) > 0) return true;
+          return false;
+        })
         .reduce((sum, m) => sum + (m.quantity ?? 0), 0);
+
+      const closingStock = material.quantity ?? 0;
+      const openingStock = closingStock - quantityIn + quantityOut;
 
       return {
         materialName: material.name,
-        quantityAdded,
-        quantityConsumed,
-        quantityRemaining: material.quantity ?? 0,
+        openingStock,
+        quantityIn,
+        quantityOut,
+        closingStock,
         unit: material.unit ?? ""
       };
     });
@@ -117,45 +132,68 @@ export default function AdvancedReportsPage() {
 
   const exportToPDF = () => {
     try {
-      const doc = new jsPDF();
+      const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
       const reportData = getFilteredData();
       const periodText = reportPeriod === "monthly" 
         ? `تقرير شهري - ${new Date(selectedYear, selectedMonth).toLocaleDateString("ar-SA", { month: "long", year: "numeric" })}`
         : `تقرير سنوي - ${selectedYear}`;
 
       // Header
-      doc.setFontSize(20);
-      doc.text("نظام إدارة المواد الخام", 105, 20, { align: "center" });
-      doc.setFontSize(16);
-      doc.text(periodText, 105, 30, { align: "center" });
+      doc.setFontSize(14);
+      doc.text("نظام إدارة المواد الخام", 148, 12, { align: "center" });
+      doc.setFontSize(11);
+      doc.text(periodText, 148, 18, { align: "center" });
 
       // Table
       const tableData = reportData.map(item => [
         item.materialName,
-        item.quantityAdded.toString(),
-        item.quantityConsumed.toString(),
-        item.quantityRemaining.toString(),
+        item.openingStock.toFixed(2),
+        item.quantityIn.toFixed(2),
+        item.quantityOut.toFixed(2),
+        item.closingStock.toFixed(2),
         item.unit
       ]);
 
       (doc as any).autoTable({
-        head: [["اسم المادة", "الكمية المضافة", "الكمية المستهلكة", "الكمية المتبقية", "الوحدة"]],
+        head: [["Item Name", "Opening Stock", "Quantity In", "Quantity Out", "Closing Stock", "Unit"]],
         body: tableData,
-        startY: 50,
-        styles: { font: "helvetica", fontSize: 10 },
-        headStyles: { fillColor: [59, 130, 246] },
-        alternateRowStyles: { fillColor: [245, 245, 245] }
+        startY: 24,
+        theme: "grid",
+        styles: {
+          font: "helvetica",
+          fontSize: 9,
+          lineWidth: 0.1,
+          lineColor: [0, 0, 0],
+          textColor: [0, 0, 0],
+          cellPadding: 2.2,
+          halign: "right",
+        },
+        headStyles: {
+          fillColor: [242, 242, 242],
+          textColor: [0, 0, 0],
+          fontStyle: "bold",
+          halign: "right",
+        },
+        columnStyles: {
+          0: { cellWidth: 85, halign: "right" },
+          1: { cellWidth: 36, halign: "right" },
+          2: { cellWidth: 36, halign: "right" },
+          3: { cellWidth: 36, halign: "right" },
+          4: { cellWidth: 36, halign: "right" },
+          5: { cellWidth: 20, halign: "right" },
+        },
       });
 
       // Summary
-      const totalAdded = reportData.reduce((sum, item) => sum + item.quantityAdded, 0);
-      const totalConsumed = reportData.reduce((sum, item) => sum + item.quantityConsumed, 0);
-      const totalRemaining = reportData.reduce((sum, item) => sum + item.quantityRemaining, 0);
+      const totalIn = reportData.reduce((sum, item) => sum + item.quantityIn, 0);
+      const totalOut = reportData.reduce((sum, item) => sum + item.quantityOut, 0);
+      const totalClosing = reportData.reduce((sum, item) => sum + item.closingStock, 0);
 
-      doc.setFontSize(12);
-      doc.text(`إجمالي المضاف: ${totalAdded}`, 20, (doc as any).lastAutoTable.finalY + 20);
-      doc.text(`إجمالي المستهلك: ${totalConsumed}`, 20, (doc as any).lastAutoTable.finalY + 30);
-      doc.text(`إجمالي المتبقي: ${totalRemaining}`, 20, (doc as any).lastAutoTable.finalY + 40);
+      const summaryY = (doc as any).lastAutoTable.finalY + 8;
+      doc.setFontSize(10);
+      doc.text(`Total In: ${totalIn.toFixed(2)}`, 15, summaryY);
+      doc.text(`Total Out: ${totalOut.toFixed(2)}`, 15, summaryY + 6);
+      doc.text(`Total Closing: ${totalClosing.toFixed(2)}`, 15, summaryY + 12);
 
       doc.save(`report_${reportPeriod}_${selectedYear}${reportPeriod === "monthly" ? `_${selectedMonth + 1}` : ""}.pdf`);
       
@@ -192,12 +230,13 @@ export default function AdvancedReportsPage() {
           : `تقرير سنوي - ${selectedYear}`
         ],
         [],
-        ["اسم المادة", "الكمية المضافة", "الكمية المستهلكة", "الكمية المتبقية", "الوحدة"],
+        ["Item Name", "Opening Stock", "Quantity In", "Quantity Out", "Closing Stock", "Unit"],
         ...reportData.map(item => [
           item.materialName,
-          item.quantityAdded,
-          item.quantityConsumed,
-          item.quantityRemaining,
+          item.openingStock,
+          item.quantityIn,
+          item.quantityOut,
+          item.closingStock,
           item.unit
         ])
       ];
@@ -206,22 +245,22 @@ export default function AdvancedReportsPage() {
       XLSX.utils.book_append_sheet(wb, ws, "تقرير رئيسي");
 
       // Summary sheet
-      const totalAdded = reportData.reduce((sum, item) => sum + item.quantityAdded, 0);
-      const totalConsumed = reportData.reduce((sum, item) => sum + item.quantityConsumed, 0);
-      const totalRemaining = reportData.reduce((sum, item) => sum + item.quantityRemaining, 0);
+      const totalIn = reportData.reduce((sum, item) => sum + item.quantityIn, 0);
+      const totalOut = reportData.reduce((sum, item) => sum + item.quantityOut, 0);
+      const totalClosing = reportData.reduce((sum, item) => sum + item.closingStock, 0);
 
       const summaryWs = XLSX.utils.aoa_to_sheet([
         ["ملخص التقرير"],
         [],
         ["إجمالي المواد", reportData.length],
-        ["إجمالي الكمية المضافة", totalAdded],
-        ["إجمالي الكمية المستهلكة", totalConsumed],
-        ["إجمالي الكمية المتبقية", totalRemaining],
+        ["Total In", totalIn],
+        ["Total Out", totalOut],
+        ["Total Closing", totalClosing],
         [],
         ["المواد منخفضة المخزون"],
-        ...reportData.filter(item => item.quantityRemaining < 10).map(item => [
+        ...reportData.filter(item => item.closingStock < 10).map(item => [
           item.materialName,
-          item.quantityRemaining,
+          item.closingStock,
           item.unit
         ])
       ]);
@@ -245,10 +284,10 @@ export default function AdvancedReportsPage() {
   };
 
   const reportData = getFilteredData();
-  const totalAdded = reportData.reduce((sum, item) => sum + item.quantityAdded, 0);
-  const totalConsumed = reportData.reduce((sum, item) => sum + item.quantityConsumed, 0);
-  const totalRemaining = reportData.reduce((sum, item) => sum + item.quantityRemaining, 0);
-  const lowStockCount = reportData.filter(item => item.quantityRemaining < 10).length;
+  const totalIn = reportData.reduce((sum, item) => sum + item.quantityIn, 0);
+  const totalOut = reportData.reduce((sum, item) => sum + item.quantityOut, 0);
+  const totalClosing = reportData.reduce((sum, item) => sum + item.closingStock, 0);
+  const lowStockCount = reportData.filter(item => item.closingStock < 10).length;
 
   if (loading) {
     return (
@@ -271,12 +310,18 @@ export default function AdvancedReportsPage() {
               <h1 className="text-3xl font-bold text-gray-900">التقارير المتقدمة</h1>
               <p className="text-gray-600 mt-2">تقارير شهرية وسنوية مع إمكانية التصدير</p>
             </div>
-            <AratexLogo />
+            {companyName && (
+              <div className="px-6 py-3 rounded-xl border-2 border-blue-500/30 bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/25">
+                <span className="text-xl font-bold tracking-wide">
+                  {companyName}
+                </span>
+              </div>
+            )}
           </div>
         </header>
 
         {/* Report Controls */}
-        <Card className="mb-6 shadow-lg">
+        <Card className="mb-6 shadow-lg no-print">
           <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50 border-b">
             <CardTitle className="text-xl font-bold">إعدادات التقرير</CardTitle>
           </CardHeader>
@@ -343,36 +388,36 @@ export default function AdvancedReportsPage() {
         </Card>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 no-print">
           <Card className="hover:shadow-lg transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">إجمالي المضاف</CardTitle>
+              <CardTitle className="text-sm font-medium">Quantity In</CardTitle>
               <TrendingUp className="h-4 w-4 text-green-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-green-600">{totalAdded.toFixed(2)}</div>
+              <div className="text-2xl font-bold text-green-600">{totalIn.toFixed(2)}</div>
               <p className="text-xs text-muted-foreground">وحدة</p>
             </CardContent>
           </Card>
 
           <Card className="hover:shadow-lg transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">إجمالي المستهلك</CardTitle>
+              <CardTitle className="text-sm font-medium">Quantity Out</CardTitle>
               <TrendingDown className="h-4 w-4 text-red-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-red-600">{totalConsumed.toFixed(2)}</div>
+              <div className="text-2xl font-bold text-red-600">{totalOut.toFixed(2)}</div>
               <p className="text-xs text-muted-foreground">وحدة</p>
             </CardContent>
           </Card>
 
           <Card className="hover:shadow-lg transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">إجمالي المتبقي</CardTitle>
+              <CardTitle className="text-sm font-medium">Closing Stock</CardTitle>
               <Package className="h-4 w-4 text-blue-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-blue-600">{totalRemaining.toFixed(2)}</div>
+              <div className="text-2xl font-bold text-blue-600">{totalClosing.toFixed(2)}</div>
               <p className="text-xs text-muted-foreground">وحدة</p>
             </CardContent>
           </Card>
@@ -399,14 +444,15 @@ export default function AdvancedReportsPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full print-table">
                 <thead className="bg-gray-50 border-b">
                   <tr>
-                    <th className="text-right p-4 font-semibold text-gray-700">اسم المادة</th>
-                    <th className="text-right p-4 font-semibold text-gray-700">الكمية المضافة</th>
-                    <th className="text-right p-4 font-semibold text-gray-700">الكمية المستهلكة</th>
-                    <th className="text-right p-4 font-semibold text-gray-700">الكمية المتبقية</th>
-                    <th className="text-right p-4 font-semibold text-gray-700">الوحدة</th>
+                    <th className="text-right p-4 font-semibold text-gray-700">Item Name</th>
+                    <th className="text-right p-4 font-semibold text-gray-700">Opening Stock</th>
+                    <th className="text-right p-4 font-semibold text-gray-700">Quantity In</th>
+                    <th className="text-right p-4 font-semibold text-gray-700">Quantity Out</th>
+                    <th className="text-right p-4 font-semibold text-gray-700">Closing Stock</th>
+                    <th className="text-right p-4 font-semibold text-gray-700">Unit</th>
                     <th className="text-right p-4 font-semibold text-gray-700">الحالة</th>
                   </tr>
                 </thead>
@@ -414,17 +460,18 @@ export default function AdvancedReportsPage() {
                   {reportData.map((item, index) => (
                     <tr key={index} className={`border-b ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}`}>
                       <td className="p-4 font-medium">{item.materialName}</td>
-                      <td className="p-4 text-green-600 font-semibold">{item.quantityAdded.toFixed(2)}</td>
-                      <td className="p-4 text-red-600 font-semibold">{item.quantityConsumed.toFixed(2)}</td>
-                      <td className="p-4 text-blue-600 font-semibold">{item.quantityRemaining.toFixed(2)}</td>
+                      <td className="p-4 font-semibold">{item.openingStock.toFixed(2)}</td>
+                      <td className="p-4 text-green-600 font-semibold">{item.quantityIn.toFixed(2)}</td>
+                      <td className="p-4 text-red-600 font-semibold">{item.quantityOut.toFixed(2)}</td>
+                      <td className="p-4 text-blue-600 font-semibold">{item.closingStock.toFixed(2)}</td>
                       <td className="p-4">{item.unit}</td>
                       <td className="p-4">
                         <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          item.quantityRemaining < 10 ? "text-red-600 bg-red-50" :
-                          item.quantityRemaining < 50 ? "text-yellow-600 bg-yellow-50" :
+                          item.closingStock < 10 ? "text-red-600 bg-red-50" :
+                          item.closingStock < 50 ? "text-yellow-600 bg-yellow-50" :
                           "text-green-600 bg-green-50"
                         }`}>
-                          {item.quantityRemaining < 10 ? "منخفض" : item.quantityRemaining < 50 ? "متوسط" : "جيد"}
+                          {item.closingStock < 10 ? "منخفض" : item.closingStock < 50 ? "متوسط" : "جيد"}
                         </span>
                       </td>
                     </tr>
@@ -438,9 +485,14 @@ export default function AdvancedReportsPage() {
     </div>
     <style jsx global>{`
       @media print {
+        @page {
+          size: A4 landscape;
+          margin: 10mm;
+        }
         body {
           -webkit-print-color-adjust: exact;
           color-adjust: exact;
+          background: #fff !important;
         }
         .no-print {
           display: none !important;
@@ -448,8 +500,55 @@ export default function AdvancedReportsPage() {
         .print-break-before {
           page-break-before: always;
         }
+        .container {
+          max-width: none !important;
+          padding: 0 !important;
+          margin: 0 !important;
+        }
+        h1 {
+          font-size: 14px !important;
+          margin: 0 0 6px 0 !important;
+        }
+        p {
+          margin: 0 0 10px 0 !important;
+          color: #111 !important;
+          font-size: 11px !important;
+        }
         table {
+          width: 100% !important;
+          border-collapse: collapse !important;
           page-break-inside: auto;
+        }
+        .print-table {
+          direction: ltr !important;
+        }
+        .print-table th,
+        .print-table td {
+          text-align: left !important;
+        }
+        .print-table td:not(:first-child),
+        .print-table th:not(:first-child) {
+          text-align: right !important;
+        }
+        .print-table th:last-child,
+        .print-table td:last-child {
+          display: none !important;
+        }
+        thead {
+          display: table-header-group;
+        }
+        th,
+        td {
+          border: 1px solid #000 !important;
+          padding: 6px 8px !important;
+          font-size: 11px !important;
+          line-height: 1.2 !important;
+          color: #000 !important;
+          background: #fff !important;
+        }
+        th {
+          font-weight: 700 !important;
+          background: #f2f2f2 !important;
         }
         tr {
           page-break-inside: avoid;
@@ -458,9 +557,6 @@ export default function AdvancedReportsPage() {
         td {
           page-break-inside: avoid;
           page-break-after: auto;
-        }
-        thead {
-          display: table-header-group;
         }
         tfoot {
           display: table-footer-group;

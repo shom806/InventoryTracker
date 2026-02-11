@@ -48,5 +48,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const isLoginRoute = pathname === "/login";
+
   return <>{children}</>;
 }

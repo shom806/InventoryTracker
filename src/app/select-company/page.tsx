@@ -36,7 +36,7 @@ export default function SelectCompanyPage() {
     setCreating(true);
     try {
       const id = await addCompany(name.trim());
-      setSelectedCompanyId(id);
+      setSelectedCompanyId(id, name.trim());
     } catch (err: any) {
       const code = err?.code ? String(err.code) : "";
       const message = err?.message ? String(err.message) : "";
@@ -53,8 +53,8 @@ export default function SelectCompanyPage() {
     }
   };
 
-  const handleSelect = (id: string) => {
-    setSelectedCompanyId(id);
+  const handleSelect = (id: string, name: string) => {
+    setSelectedCompanyId(id, name);
   };
 
   return (
@@ -81,7 +81,7 @@ export default function SelectCompanyPage() {
                 {companies.map((c) => (
                   <button
                     key={c.id}
-                    onClick={() => handleSelect(c.id!)}
+                    onClick={() => handleSelect(c.id!, c.name)}
                     className="w-full text-right p-3 rounded-lg border border-gray-200 hover:bg-blue-50 hover:border-blue-300 transition-colors"
                   >
                     <div className="font-semibold text-gray-900">{c.name}</div>
