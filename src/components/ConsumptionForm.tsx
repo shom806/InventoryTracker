@@ -34,14 +34,9 @@ export function ConsumptionForm({ materials, onClose, onSuccess }: ConsumptionFo
     
     if (!Number.isFinite(parsedQuantity) || parsedQuantity <= 0) {
       newErrors.quantity = "يرجى إدخال كمية صحيحة أكبر من صفر";
-    } else if (parsedQuantity > 1000000) {
-      newErrors.quantity = "الكمية كبيرة جداً، يرجى التحقق من القيمة";
     }
 
-    const selectedMaterial = materials.find(m => m.id === formData.materialId);
-    if (selectedMaterial && Number.isFinite(parsedQuantity) && parsedQuantity > selectedMaterial.quantity) {
-      newErrors.quantity = `الكمية المطلوبة (${parsedQuantity}) أكبر من الكمية المتوفرة (${selectedMaterial.quantity})`;
-    }
+    // Allow consuming more than available - negative stock is permitted
     
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;

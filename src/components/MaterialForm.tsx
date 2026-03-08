@@ -32,10 +32,8 @@ export function MaterialForm({ material, mode, onClose, onSuccess }: MaterialFor
       newErrors.name = "يرجى إدخال اسم المادة";
     }
     
-    if (!Number.isFinite(parsedQuantity) || parsedQuantity <= 0) {
-      newErrors.quantity = "يرجى إدخال كمية صحيحة أكبر من صفر";
-    } else if (parsedQuantity > 1000000) {
-      newErrors.quantity = "الكمية كبيرة جداً، يرجى التحقق من القيمة";
+    if (!Number.isFinite(parsedQuantity) || parsedQuantity === 0) {
+      newErrors.quantity = "يرجى إدخال كمية صحيحة (يمكن أن تكون سالبة)";
     }
     
     if (resolvedMode !== "addQuantity" && !formData.unit.trim()) {
@@ -162,8 +160,9 @@ export function MaterialForm({ material, mode, onClose, onSuccess }: MaterialFor
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">{resolvedMode === "addQuantity" ? "الكمية المضافة" : "الكمية"}</label>
             <input
-              type="text"
+              type="number"
               inputMode="decimal"
+              step="any"
               value={formData.quantity}
               onChange={(e) => {
                 setFormData({ ...formData, quantity: e.target.value });

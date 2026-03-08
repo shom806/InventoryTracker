@@ -1,16 +1,19 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Movement } from "@/lib/firestore";
 import { getRecentMovements } from "@/lib/firestore";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, Clock, Activity, Package } from "lucide-react";
+import { RefreshCw, Clock, Activity, Package, X } from "lucide-react";
 
 export function RecentMovements({ companyId }: { companyId: string | null }) {
+  const router = useRouter();
   const [movements, setMovements] = useState<Movement[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedMovement, setSelectedMovement] = useState<Movement | null>(null);
 
   const fetchMovements = async () => {
     const data = await getRecentMovements(10, companyId);
@@ -114,6 +117,7 @@ export function RecentMovements({ companyId }: { companyId: string | null }) {
             return (
               <div 
                 key={movement.id} 
+                onClick={() => setSelectedMovement(movement)}
                 className={`
                   flex items-center justify-between p-3 border rounded-lg 
                   hover:shadow-md transition-all duration-200 cursor-pointer
@@ -173,10 +177,94 @@ export function RecentMovements({ companyId }: { companyId: string | null }) {
               variant="outline" 
               size="sm" 
               className="w-full hover:bg-purple-50 hover:border-purple-300 transition-colors"
-              onClick={() => {/* Navigate to full movements page */}}
+              onClick={() => router.push("/movements")}
             >
               عرض جميع الحركات
             </Button>
+          </div>
+        )}
+
+        {/* Movement Detail Modal */}
+        {selectedMovement && (
+          <div 
+            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+            onClick={() => setSelectedMovement(null)}
+          >
+            <Card 
+              className="w-full max-w-md shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <CardHeader className="bg-gradient-to-r from-purple-50 to-pink-50 border-b">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg font-bold text-gray-900">تفاصيل الحركة</CardTitle>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedMovement(null)}
+                    className="hover:bg-purple-100"
+                  >
+                    <X className="w-4 h-4" />
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="p-6 space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className={`p-3 rounded-lg ${getMovementTypeColor(selectedMovement.type)}`}>
+                    {(() => {
+                      const Icon = getMovementIcon(selectedMovement.type);
+                      return <Icon className="w-5 h-5" />;
+                    })()}
+                  </div>
+                  <div>
+                    <span className={`px-3 py-1 rounded-full text-sm font-medium border ${getMovementTypeColor(selectedMovement.type)}`}>
+                      {getMovementTypeText(selectedMovement.type)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="bg-gray-50 p-3 rounded-lg">
+                    <p className="text-sm text-gray-500 mb-1">التفاصيل</p>
+                    <p className="font-medium text-gray-900">{selectedMovement.details || "—"}</p>
+                  </div>
+
+                  {selectedMovement.quantity && (
+                    <div className="bg-gray-50 p-3 rounded-lg">
+                      <p className="text-sm text-gray-500 mb-1">الكمية</p>
+                      <p className="font-medium text-gray-900">{selectedMovement.quantity}</p>
+                    </div>
+                  )}
+
+                  {selectedMovement.user && (
+                    <div className="bg-gray-50 p-3 rounded-lg">
+                      <p className="text-sm text-gray-500 mb-1">المستخدم</p>
+                      <p className="font-medium text-gray-900">{selectedMovement.user}</p>
+                    </div>
+                  )}
+
+                  <div className="bg-gray-50 p-3 rounded-lg">
+                    <p className="text-sm text-gray-500 mb-1">التاريخ والوقت</p>
+                    <p className="font-medium text-gray-900">
+                      {selectedMovement.createdAt?.toDate?.()?.toLocaleString("ar-SA", {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit"
+                      })}
+                    </p>
+                  </div>
+                </div>
+
+                <Button 
+                  className="w-full"
+                  onClick={() => setSelectedMovement(null)}
+                >
+                  إغلاق
+                </Button>
+              </CardContent>
+            </Card>
           </div>
         )}
       </CardContent>

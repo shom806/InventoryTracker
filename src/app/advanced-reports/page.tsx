@@ -42,6 +42,32 @@ export default function AdvancedReportsPage() {
   const [companyName, setCompanyName] = useState<string>("");
   const { addToast } = useToast();
 
+  const getReportRange = () => {
+    const startDate = new Date(selectedYear, reportPeriod === "monthly" ? selectedMonth : 0, 1);
+    const endDate = reportPeriod === "monthly"
+      ? new Date(selectedYear, selectedMonth + 1, 0, 23, 59, 59)
+      : new Date(selectedYear, 11, 31, 23, 59, 59);
+    return { startDate, endDate };
+  };
+
+  const formatRange = (startDate: Date, endDate: Date) => {
+    const s = startDate.toLocaleDateString("en-GB");
+    const e = endDate.toLocaleDateString("en-GB");
+    return `${s} - ${e}`;
+  };
+
+  const formatFromTo = (startDate: Date, endDate: Date) => {
+    const from = startDate.toLocaleDateString("en-GB");
+    const to = endDate.toLocaleDateString("en-GB");
+    return { from, to };
+  };
+
+  const formatPrintedOn = (d: Date) => {
+    const weekday = d.toLocaleDateString("en-GB", { weekday: "long" });
+    const date = d.toLocaleDateString("en-GB");
+    return `${weekday}, ${date}`;
+  };
+
   useEffect(() => {
     fetchData();
     setCompanyName(getSelectedCompanyName() || "");
@@ -134,15 +160,22 @@ export default function AdvancedReportsPage() {
     try {
       const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
       const reportData = getFilteredData();
+      const { startDate, endDate } = getReportRange();
+      const printedOn = formatPrintedOn(new Date());
       const periodText = reportPeriod === "monthly" 
         ? `تقرير شهري - ${new Date(selectedYear, selectedMonth).toLocaleDateString("ar-SA", { month: "long", year: "numeric" })}`
         : `تقرير سنوي - ${selectedYear}`;
+      const { from, to } = formatFromTo(startDate, endDate);
+      const rangeText = `From: ${from}    To: ${to}`;
 
       // Header
       doc.setFontSize(14);
       doc.text("نظام إدارة المواد الخام", 148, 12, { align: "center" });
       doc.setFontSize(11);
       doc.text(periodText, 148, 18, { align: "center" });
+      doc.setFontSize(9);
+      doc.text(rangeText, 148, 22, { align: "center" });
+      doc.text(`Printed on: ${printedOn}`, 148, 26, { align: "center" });
 
       // Table
       const tableData = reportData.map(item => [
@@ -157,7 +190,7 @@ export default function AdvancedReportsPage() {
       (doc as any).autoTable({
         head: [["Item Name", "Opening Stock", "Quantity In", "Quantity Out", "Closing Stock", "Unit"]],
         body: tableData,
-        startY: 24,
+        startY: 30,
         theme: "grid",
         styles: {
           font: "helvetica",
@@ -218,6 +251,9 @@ export default function AdvancedReportsPage() {
   const exportToExcel = () => {
     try {
       const reportData = getFilteredData();
+      const { startDate, endDate } = getReportRange();
+      const printedOn = formatPrintedOn(new Date());
+      const { from, to } = formatFromTo(startDate, endDate);
       
       // Create workbook
       const wb = XLSX.utils.book_new();
@@ -225,10 +261,14 @@ export default function AdvancedReportsPage() {
       // Main report sheet
       const wsData = [
         ["نظام إدارة المواد الخام"],
+        ...(companyName ? [["Company", companyName]] : []),
         [reportPeriod === "monthly" 
           ? `تقرير شهري - ${new Date(selectedYear, selectedMonth).toLocaleDateString("ar-SA", { month: "long", year: "numeric" })}`
           : `تقرير سنوي - ${selectedYear}`
         ],
+        ["From", from],
+        ["To", to],
+        ["Printed on", printedOn],
         [],
         ["Item Name", "Opening Stock", "Quantity In", "Quantity Out", "Closing Stock", "Unit"],
         ...reportData.map(item => [
@@ -317,6 +357,24 @@ export default function AdvancedReportsPage() {
                 </span>
               </div>
             )}
+          </div>
+          <div className="print-only mt-3">
+            {(() => {
+              const { startDate, endDate } = getReportRange();
+              const { from, to } = formatFromTo(startDate, endDate);
+              const reportTypeLabel = reportPeriod === "monthly" ? "MONTHLY REPORT" : "YEARLY REPORT";
+              return (
+                <div className="text-xs text-gray-900" style={{ direction: "ltr" }}>
+                  <div className="font-bold tracking-wider">{reportTypeLabel}</div>
+                  <div className="my-2 h-px bg-gray-300" />
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-1" style={{ maxWidth: 520 }}>
+                    <div><span className="font-semibold">From:</span> {from}</div>
+                    <div><span className="font-semibold">To:</span> {to}</div>
+                    <div className="col-span-2"><span className="font-semibold">Printed on:</span> {formatPrintedOn(new Date())}</div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </header>
 
@@ -497,6 +555,9 @@ export default function AdvancedReportsPage() {
         .no-print {
           display: none !important;
         }
+        .print-only {
+          display: block !important;
+        }
         .print-break-before {
           page-break-before: always;
         }
@@ -561,6 +622,10 @@ export default function AdvancedReportsPage() {
         tfoot {
           display: table-footer-group;
         }
+      }
+
+      .print-only {
+        display: none;
       }
     `}</style>
     </>
